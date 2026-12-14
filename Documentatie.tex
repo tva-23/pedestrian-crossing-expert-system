@@ -1,0 +1,184 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[romanian]{babel}
+\usepackage{lmodern,geometry,booktabs,tabularx,array,hyperref,listings,xcolor}
+\geometry{margin=2.3cm}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,frame=single,keepspaces=true}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}\setlength{\emergencystretch}{2em}
+\begin{document}
+\begin{titlepage}
+\centering
+{\large UNIVERSITATEA TEHNICĂ DIN CLUJ-NAPOCA\\Facultatea de Automatică și Calculatoare\par}
+\vspace{2.8cm}
+{\Huge\bfseries Validarea manevrei la\\trecerile de pietoni\par}
+\vspace{0.6cm}
+{\Large Sistem expert bazat pe reguli CLIPS\par}
+\vspace{2cm}
+{\large Documentație de proiect\\Disciplina: Sisteme Expert\par}
+\vfill
+\begin{tabular}{rl}
+Student: & Tudor Vlad Andrei\\
+Echipă: & un membru\\
+\end{tabular}
+\vspace{1.5cm}
+
+Cluj-Napoca, 2026
+\end{titlepage}
+\tableofcontents
+\newpage
+\section{Domeniul aplicației și limitele sale}
+Sistemul expert validează intrarea automobilului propriu pe o trecere de pietoni marcată, în context urban simplificat, folosind percepții despre pietoni, distanță, viteză și semaforul destinat vehiculului. La fiecare moment sistemul furnizează o recomandare STOP, SLOW sau CONTINUE și validitatea manevrei. Se presupune o singură trecere în față, o singură bandă proprie și faptul că un pieton aflat pe trecere poate intersecta traiectoria vehiculului. Percepțiile sunt furnizate sintetic; nu se implementează senzori, detecție video, comenzi fizice, urmărire dinamică sau control al frânării. Nu sunt modelate polițistul rutier, semnalizarea intermitentă, virajele sau situația în care, la apariția galbenului, oprirea în siguranță nu mai este posibilă. Deciziile nu constituie autorizare de circulație în lumea reală.
+
+\textbf{Stadiu și proveniență.} Codul este o reconstrucție modulară independentă după convențiile celor două proiecte exemplu furnizate, nu o copie a logicii lor și nu distribuția oficială Tictac 6.12. Arhiva originală Tictac și laboratoarele 9--10 nu au fost disponibile pentru verificarea interfeței exacte. Este utilizat CLIPS clasic; enunțul nu impune explicit FuzzyCLIPS. Rezultatele de execuție ale versiunii noi trebuie obținute local.
+
+\section{Scenarii de test}
+Cele trei scenarii principale conțin câte 35 de instantanee complete (\texttt{s1/t1.clp}--\texttt{s3/t35.clp}). Au fost păstrate distanțele și semnalele scenariilor inițiale; vitezele au fost adăugate sintetic, fără a presupune un interval temporal fizic fix.
+\subsection{S1 -- Trecere nesemaforizată liberă}
+Automobilul se apropie de trecere de la 97 m până la 0 m, fără pietoni. Toate cadrele au starea \texttt{clear}, semafor absent, viteză 40 km/h. În limitele modelului, intrarea este validată la fiecare cadru. Nu se validează legalitatea generală a vitezei.
+\subsection{S2 -- Pieton la trecere}
+În cadrele 1--7 trecerea este liberă. În 8--12 pietonul se apropie, iar vehiculul încetinește. În 13--23 pietonul este pe trecere și manevra este interzisă. În 24--27 există încă un pieton în apropiere, la distanță mică, astfel încât oprirea se menține. În 28--35 zona este liberă din nou. Distanța inițială este 91 m; vehiculul ajunge la 10 m. Viteza variază sintetic între 40 și 0 km/h, apoi 10 km/h.
+\subsection{S3 -- Trecere semaforizată}
+Semaforul este verde în cadrele 1--8, galben în 9--12, roșu în 13--27, apoi verde în 28--35. Trecerea este liberă. La galben vehiculul trebuie să se pregătească de oprire; în scenariul dat este încă departe. La roșu este necesară oprirea înaintea marcajului. În ultimele cadre zona este din nou liberă și semaforul verde.
+\subsection{Teste suplimentare}
+Directorul \texttt{tests/extended} conține 18 instantanee pentru distanțe la limita pragului (35 și 36 m), viteze mai mari, verde cu pieton, galben aproape/departe, roșu cu trecere liberă, culoare și stare necunoscute, informații lipsă, valori contradictorii și revenirea la o stare validă. Acestea sunt suplimentare, nu înlocuiesc cele 105 cadre obligatorii.
+
+\section{Reprezentarea percepțiilor}
+Un fapt precizează obiectul (\texttt{percept\_pobj}), proprietatea (\texttt{percept\_pname}) și valoarea (\texttt{percept\_pval}). Convenția cu trei sloturi este cea observată în exemplul cu \texttt{ag\_bel} și \texttt{bel\_pobj}. Toate valorile sunt simboluri CLIPS sau numere. Obiectele sunt identificate prin constante.
+
+\noindent\begin{tabularx}{\textwidth}{@{}p{3.1cm}X@{}}
+\toprule Obiect & Semnificație\\\midrule
+\texttt{ev1} & Evenimentul observat.\\
+\texttt{road1}, \texttt{lane1} & Drumul și banda automobilului.\\
+\texttt{car1} & Automobilul propriu.\\
+\texttt{crosswalk1} & Trecerea de pietoni.\\
+\texttt{pedestrian1} & Pietonul observat; absent ca obiect dacă zona este liberă.\\
+\texttt{traffic\_light1} & Semaforul vehiculului, dacă trecerea este semaforizată.\\\bottomrule
+\end{tabularx}
+
+{\small\noindent\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X@{}}
+\toprule Proprietate & Valori posibile & Semnificație / obiect\\\midrule
+\texttt{isa} & event, road, lane, car, crosswalk, pedestrian, traffic\_light & Tip semantic al obiectului.\\
+\texttt{partof} & ev1, road1, lane1, crosswalk1 & Relație structurală drum/eveniment, bandă/drum, car/bandă, trecere/drum, semafor/trecere.\\
+\path{distance_to_car1} & Număr 0--100 m & Distanța de la car1 la marcaj, pe crosswalk1.\\
+\texttt{speed} & Număr 0--70 km/h & Viteza car1 (domeniu de simulare, nu limită legală).\\
+\path{pedestrian_state} & clear, approaching, on\_crosswalk, unknown & Rezumatul situației pietonale la crosswalk1; unknown înseamnă nesiguranță.\\
+\texttt{signalized} & yes, no & Trecere cu/fără semafor.\\
+\path{associated_crosswalk} & crosswalk1 & Asocierea pietonului cu trecerea.\\
+\texttt{position} & approaching, on\_crosswalk & Pieton lângă trecere sau angajat în traversare.\\
+\texttt{color} & red, yellow, green, unknown & Culoarea semaforului vehiculului.\\\bottomrule
+\end{tabularx}}
+
+\subsection{Obținerea percepțiilor în practică}
+\textbf{Obiecte, marcaje și relații.} Camera și LiDAR pot furniza segmentări ale carosabilului, benzii și trecerii, iar localizarea pe hartă permite construirea relațiilor \texttt{partof}. Datasetul A2D2 \cite{a2d2} include clase de marcaje, treceri și vehicule, plus imagini, LiDAR și date de magistrală. Segmentarea poate fi evaluată prin IoU pe clasă și mIoU; EPMF \cite{epmf} raportează rezultate de segmentare multimodală, nu performanța sistemului de față. Corectitudinea relațiilor se poate măsura separat prin precizie și recall față de etichete de referință.
+
+\textbf{Pietoni și poziție.} Detectorul și trackerul pot localiza pietonii, apoi intersecția poziției lor proiectate pe sol cu poligonul trecerii și urmărirea deplasării oferă stările \texttt{clear}, \texttt{approaching}, \texttt{on\_crosswalk} și \texttt{unknown}. EuroCity Persons \cite{ecp} oferă peste 238.200 de instanțe etichetate; clasamentul public include pentru metoda Pedestrian2 un LAMR de 0,056 pe subsetul reasonable (metrică de detecție, nu precizie a intenției de traversare). Pentru poziție și asociere este necesară o evaluare distinctă pe cadre adnotate; în absența unei detecții fiabile se transmite unknown, nu clear automat.
+
+\textbf{Semafor.} Detecția, urmărirea și clasificarea culorii pot fi realizate printr-o rețea antrenată pe Bosch Small Traffic Lights Dataset \cite{bosch}. Referința descrie o metodă de detecție și clasificare; repository-ul datasetului publică inclusiv un baseline SSD MobileNet V1 de 38 ms per inferență \cite{bstld}. Asocierea semaforului cu banda vehiculului necesită hartă și geometrie; o culoare nedeterminată este unknown. Timpul citat este pentru modelul extern, nu timpul CLIPS.
+
+\textbf{Distanță.} Stereo sau LiDAR calibrat, cu identificarea marginii trecerii și transformarea în sistemul vehiculului, poate estima distanța longitudinală. KITTI Depth Prediction \cite{kitti} oferă peste 93.000 de hărți de adâncime și evaluează RMSE/MAE; acestea sunt repere de evaluare, nu măsurători ale distanței la trecere pentru această implementare.
+
+\textbf{Viteză.} Poate fi citită de pe magistrala vehiculului (CAN), eventual validată cu GNSS/IMU. A2D2 \cite{a2d2} include date de magistrală sincronizate. Eroarea trebuie măsurată în km/h față de o referință calibrată (MAE și abatere maximă); nu există valori experimentale proprii pentru această percepție.
+
+\section{Exemple de cadre}
+Exemplele prezintă percepțiile decisive; fișierele complete conțin și tipurile și relațiile structurale. Fiecare instantaneu se încarcă separat.
+\subsection{S1, t1 -- trecere liberă}
+\begin{lstlisting}
+(ag_percept (percept_pobj crosswalk1) (percept_pname distance_to_car1) (percept_pval 97))
+(ag_percept (percept_pobj crosswalk1) (percept_pname pedestrian_state) (percept_pval clear))
+(ag_percept (percept_pobj crosswalk1) (percept_pname signalized) (percept_pval no))
+(ag_percept (percept_pobj car1) (percept_pname speed) (percept_pval 40))
+\end{lstlisting}
+Rezultat de referință: CONTINUE, allowed, clear-crosswalk.
+\subsection{S2, t15 -- pieton pe trecere}
+\begin{lstlisting}
+(ag_percept (percept_pobj crosswalk1) (percept_pname distance_to_car1) (percept_pval 35))
+(ag_percept (percept_pobj crosswalk1) (percept_pname pedestrian_state) (percept_pval on_crosswalk))
+(ag_percept (percept_pobj pedestrian1) (percept_pname associated_crosswalk) (percept_pval crosswalk1))
+(ag_percept (percept_pobj pedestrian1) (percept_pname position) (percept_pval on_crosswalk))
+\end{lstlisting}
+Rezultat de referință: STOP, prohibited, pedestrian-crossing.
+\subsection{S3, t13 -- semafor roșu}
+\begin{lstlisting}
+(ag_percept (percept_pobj crosswalk1) (percept_pname distance_to_car1) (percept_pval 48))
+(ag_percept (percept_pobj crosswalk1) (percept_pname pedestrian_state) (percept_pval clear))
+(ag_percept (percept_pobj crosswalk1) (percept_pname signalized) (percept_pval yes))
+(ag_percept (percept_pobj traffic_light1) (percept_pname color) (percept_pval red))
+\end{lstlisting}
+Rezultat de referință: STOP, prohibited, red-light.
+
+\section{Manevra și arhitectura}
+Fișierul \texttt{maneuverValidityASK.clp} solicită validarea manevrei de intrare pe trecere:
+\begin{lstlisting}
+(deffacts AGENT::maneuvers-to-validate
+  (ASK crosswalk-maneuver))
+\end{lstlisting}
+\texttt{headers.clp} definește modulele și template-urile. MAIN emite un tic și așteaptă terminarea ciclului. PERCEPT-MANAGER elimină percepțiile vechi, actualizează \texttt{timp} și încarcă \texttt{tN.clp}, apoi semnalizează disponibilitatea datelor. AGENT elimină convingerile vechi, transformă fiecare \texttt{ag\_percept} într-un \texttt{ag\_bel} momentan cu aceleași obiect, proprietate și valoare, verifică consistența și construiește \texttt{scene}. După inferență, generează o singură decizie și o convingere de validare, apoi notifică MAIN. Ciclul se termină după numărul configurat de cadre. Sunt eliminate datele auxiliare ale ciclului, iar rezultatul rămâne vizibil în memorie până la următorul cadru. Nu se reutilizează accidental o percepție dispărută.
+
+\section{Reguli de decizie și temeiuri}
+Toate condițiile decizionale sunt în LHS; nicio regulă nu utilizează IF în RHS. Regula de oprire pentru pieton, de exemplu:
+\begin{lstlisting}
+(defrule AGENT::yield-to-crossing-pedestrian
+  (declare (salience 40))
+  (stage (phase infer))
+  (ASK crosswalk-maneuver)
+  (not (decision))
+  (not (invalid-input))
+  (scene (pedestrian on_crosswalk))
+  =>
+  (assert (decision (action STOP)
+                    (reason pedestrian-crossing))))
+\end{lstlisting}
+Prioritățile și faptul \texttt{(not (decision))} împiedică apariția mai multor decizii. Pietonul pe trecere este prioritar chiar dacă semaforul vehiculului este verde. Roșul determină STOP. Necunoscutul, datele lipsă și contradicțiile nu autorizează manevra. Pentru pietonul care se apropie și pentru galben se utilizează un prag de precauție:
+\[
+ v_m=\frac{v}{3.6},\qquad d_{op}=v_m\cdot1+\frac{v_m^2}{2\cdot3}+2,\qquad d_{prag}=\max(35,d_{op}).
+\]
+Parametrii (1 s reacție, 3 m/s$^2$ decelerație, 2 m marjă, 35 m minim) sunt alegeri de simulare, nu valori validate pentru un vehicul sau impuse de lege. Sub prag sau la egalitate rezultă STOP, peste prag SLOW. Când semaforul este verde ori absent și zona este liberă, rezultă CONTINUE. Validarea \texttt{allowed} se aplică numai pentru CONTINUE, iar STOP și SLOW produc \texttt{prohibited} pentru intrarea în acel cadru.
+
+Referințele normative sunt OUG 195/2002, art. 72 alin. (2), privind prioritatea pietonilor angajați în traversare, și Regulamentul aprobat prin HG 1391/2006, art. 135 lit. h), privind acordarea priorității pietonului aflat pe sensul de mers al vehiculului \cite{oug,reg}. Art. 52 alin. (2) tratează oprirea la roșu; art. 53 alin. (1) tratează galbenul și excepția în care oprirea în siguranță nu mai este posibilă. Această excepție nu este implementată: scenariile la galben presupun posibilitatea opririi. SLOW înseamnă apropiere controlată spre oprire, nu permisiune de intrare. Precauția față de pietonul care doar se apropie este o regulă conservatoare a modelului, nu echivalentul automat al priorității legale.
+
+\section{Ieșirea programului și testarea}
+Un rezultat are forma \texttt{RESULT, scenariu, cadru, manevră, acțiune, validitate, motiv}. \texttt{TIME} indică timpul în secunde, iar \texttt{DONE} confirmă finalizarea scenariului. Exemplele de mai jos sunt rezultate de referință, nu loguri obținute din motorul versiunii noi.
+\begin{lstlisting}
+RESULT,s1,1,crosswalk-maneuver,CONTINUE,allowed,clear-crosswalk
+RESULT,s2,15,crosswalk-maneuver,STOP,prohibited,pedestrian-crossing
+RESULT,s3,13,crosswalk-maneuver,STOP,prohibited,red-light
+\end{lstlisting}
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule Scenariu & CONTINUE & SLOW & STOP & Total\\\midrule
+s1 & 35 & 0 & 0 & 35\\
+s2 & 15 & 5 & 15 & 35\\
+s3 & 16 & 4 & 15 & 35\\
+Teste extinse & 2 & 3 & 13 & 18\\\bottomrule
+\end{tabular}
+\end{center}
+Tabelul reprezintă distribuția așteptată. Verificarea statică a confirmat cele 123 de fișiere, concordanța referințelor cu politica de decizie independentă și lipsa IF în RHS la toate cele 36 de reguli, inclusiv regulile administrative. Nu reprezintă o execuție a motorului CLIPS. Scriptul \texttt{run\_tests.py} verifică decizia, validitatea și motivul pentru fiecare cadru din rezultatele reale și detectează cadre lipsă, duplicate sau erori.
+
+\section{Măsurarea performanței}
+În \texttt{headers.clp}, switch-ul \texttt{?*ag-measure-time*} activează cronometrarea în DRIVER-AGENT. \texttt{begin-timed} salvează \texttt{(time)} înainte de procesarea convingerilor; \texttt{measure-cycle} calculează diferența după validare, înainte de afișarea deciziei. Nu sunt incluse încărcarea fișierului de percepții, pornirea motorului sau timpul procesului Python. Pentru fiecare scenariu și fiecare dintre cele 35 de momente se efectuează 5 rulări independente, în total 525 valori pentru manevra unică. Se calculează media $\bar t$, varianța de eșantion $s^2$ și abaterea standard $s$:
+\[
+\bar t=\frac{1}{5}\sum_{i=1}^{5}t_i,\qquad s^2=\frac{1}{4}\sum_{i=1}^{5}(t_i-\bar t)^2,\qquad s=\sqrt{s^2}.
+\]
+Scriptul \texttt{masuratori.sh} este propriu, deoarece originalul și fișierul Excel al profesorului nu au fost disponibile. El generează CSV cu valorile brute și statisticile individuale pentru toate cadrele, precum și un rezumat pe scenariu. Timpul se interpretează ținând seama de rezoluția ceasului și de fluctuațiile sistemului.
+
+\input{rezultate/performance.tex}
+
+\section{Concluzii și îmbunătățiri}
+Implementarea oferă o structură modulară, reguli explicabile și 105 cadre obligatorii plus 18 teste extinse. Acuratețea percepțiilor și funcționarea pe date reale nu au fost evaluate. În viitor se pot integra percepții video, probabilități de detecție, urmărire temporală, poziția pietonului față de fiecare sens de mers, condiții de aderență și cazul special al semnalului galben. Înainte de predare trebuie verificată interfața cu distribuția oficială Tictac 6.12, executate testele și completată această documentație cu măsurătorile reale.
+
+\textbf{Contribuție.} Proiect pentru o echipă de un student: Tudor Vlad Andrei. Tema, scenariile de bază și codul specific trecerii de pietoni sunt distincte de proiectele exemplu de depășire; convențiile lor de reprezentare a cunoștințelor au fost folosite drept referință tehnică. Validarea și susținerea finală revin studentului.
+
+\begin{thebibliography}{9}
+\bibitem{a2d2} Geyer et al., A2D2: Audi Autonomous Driving Dataset, 2020. \url{https://arxiv.org/abs/2004.06320}.
+\bibitem{epmf} EPMF: Efficient Perception-Aware Multi-Sensor Fusion for 3D Semantic Segmentation, IEEE TPAMI, 2024. \url{https://doi.org/10.1109/TPAMI.2024.3402232}.
+\bibitem{ecp} Braun et al., EuroCity Persons: A Novel Benchmark for Person Detection in Traffic Scenes, IEEE TPAMI, 2019. \url{https://arxiv.org/abs/1805.07193}; clasament: \url{https://eurocity-dataset.tudelft.nl/challenge/leaderboard/}.
+\bibitem{bosch} Behrendt, Novak, Botros, A Deep Learning Approach to Traffic Lights: Detection, Tracking, and Classification, ICRA 2017. \url{https://doi.org/10.1109/ICRA.2017.7989163}.
+\bibitem{bstld} Bosch Small Traffic Lights Dataset, baseline și rezultate. \url{https://github.com/bosch-ros-pkg/bstld}.
+\bibitem{kitti} KITTI Vision Benchmark Suite, Depth Prediction. \url{https://www.cvlibs.net/datasets/kitti/eval_depth.php?benchmark=depth_prediction}.
+\bibitem{oug} OUG nr. 195/2002, art. 72 alin. (2). \url{https://legislatie.juridice.ro/act/c24eae086048}.
+\bibitem{reg} Regulament de aplicare a OUG nr. 195/2002, HG nr. 1391/2006, art. 52, 53 și 135. \url{https://legislatie.juridice.ro/act/89d2517c0e22}.
+\end{thebibliography}
+\end{document}

@@ -1,0 +1,7 @@
+Structural checks: 36 CLIPS rules, no IF in RHS; S-expressions balanced.
+Fixture/reference consistency: 123/123 (105 main + 18 extension).
+s1 {'CONTINUE': 35, 'SLOW': 0, 'STOP': 0}
+s2 {'CONTINUE': 15, 'SLOW': 5, 'STOP': 15}
+s3 {'CONTINUE': 16, 'SLOW': 4, 'STOP': 15}
+tests/extended {'CONTINUE': 2, 'SLOW': 3, 'STOP': 13}
+CLIPS engine execution NOT performed by this checker.

@@ -1,0 +1,4 @@
+scenario,maneuver,frames,measurements,mean_per_frame_s,mean_of_frame_stdev_s,min_s,max_s,zeros
+s1,crosswalk-maneuver,35,175,4.05657142857e-05,6.24000790541e-06,3.2e-05,5.9e-05,0
+s2,crosswalk-maneuver,35,175,3.68342857143e-05,2.83044771601e-06,2.8e-05,5.4e-05,0
+s3,crosswalk-maneuver,35,175,3.71542857143e-05,1.48504953576e-06,3.4e-05,4.9e-05,0

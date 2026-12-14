@@ -1,0 +1,40 @@
+# macOS and operating system files
+.DS_Store
+__MACOSX/
+._*
+Thumbs.db
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime logs
+*.log
+rezultate/logs/
+
+# Local environment information
+rezultate/mediu_test.txt
+rezultate/mediu_masuratori.txt
+
+# LaTeX generated files
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Temporary files
+*.tmp
+*.bak
+
+# Environment variables
+.env
+.env.*

@@ -1,0 +1,7 @@
+(clear)
+(load "headers.clp")
+(load "MAIN-rules.clp")
+(load "PERCEPT-MANAGER.clp")
+(load "DRIVER-AGENT.clp")
+(load "initials.clp")
+(load "maneuverValidityASK.clp")
